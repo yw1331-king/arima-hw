@@ -1,0 +1,126 @@
+---
+title: "ARIMA Analysis on AirPassengers Data"
+author: "Yichun Wang"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+---
+```{r}
+library(forecast)
+library(tseries)
+library(ggplot2)
+library(readr)
+```
+
+# 1. Import Time Series Data
+```{r}
+data_raw <- read_csv("AirPassengers.csv")
+
+head(data_raw)
+
+ts_data <- ts(
+  data_raw$Passengers,
+  frequency = 12,
+  start = c(1949, 1)
+)
+
+autoplot(ts_data) +
+  ggtitle("AirPassengers Time Series") +
+  xlab("Year") + ylab("Number of Passengers")
+```
+# 2. Fit ARIMA Model
+```{r}
+fit_arima <- auto.arima(ts_data)
+
+fit_arima
+```
+---
+
+# **Interpretation of ARIMA Output**
+
+The selected model is:
+
+### **ARIMA(0,1,2)(1,0,0)[12]**
+
+This model contains both non‑seasonal and seasonal components:
+
+---
+
+## **1. Non-seasonal part (p,d,q) = (0,1,2)**  
+- **p = 0** → no non-seasonal AR terms  
+- **d = 1** → first difference applied, indicating a trend  
+- **q = 2** → two MA terms (short-term dependence)
+
+**Conclusion:**  
+The series has an upward trend requiring differencing, and its short-term autocorrelation is captured by MA(2).
+
+---
+
+## **2. Seasonal part (P,D,Q)[12] = (1,0,0)[12]**  
+- **P = 1** → one seasonal AR term  
+- **D = 0** → no seasonal differencing needed  
+- **Q = 0** → no seasonal MA term  
+- **[12]** → monthly data (season length = 12)
+
+**Conclusion:**  
+The model captures the annual seasonal pattern by including a seasonal AR(1) term.
+
+---
+
+## **3. Coefficients**
+
+| Parameter | Meaning | Interpretation |
+|----------|----------|---------------|
+| **ma1 = 0.4525** | MA(1) | Error depends on previous error |
+| **ma2 = 0.0705** | MA(2) | Error depends on error 2 periods ago |
+| **sar1 = 0.5464** | Seasonal AR(1) | Strong yearly seasonal dependence |
+
+All coefficients have very small standard errors → they are statistically significant.
+
+---
+
+## **4. sigma² = 1897**  
+Residual variance.  
+A smaller value indicates better fit.
+
+---
+
+## **5. Information Criteria**
+
+| Metric | Value | Interpretation |
+|--------|--------|----------------|
+| **AIC = 9709.71** | Lower is better |
+| **AICc = 9709.76** | Adjusted AIC, used for small samples |
+| **BIC = 9729.07** | Penalizes model complexity |
+
+**Conclusion:**  
+The model has the lowest AICc among candidates, which is why auto.arima selected it.
+
+---
+
+## 🎯 **Overall Summary**
+
+> The ARIMA(0,1,2)(1,0,0)[12] model indicates that the AirPassengers series has a clear upward trend and strong yearly seasonality. The MA(1), MA(2), and seasonal AR(1) parameters capture short-term shocks and annual repeating patterns. The low sigma² and minimized AIC/AICc confirm that this model fits the data well.
+
+---
+
+# 3. Residual Analysis
+```{r}
+checkresiduals(fit_arima)
+```
+# 4. Forecast Next 5 Months
+```{r}
+fcast <- forecast(fit_arima, h = 5)
+
+autoplot(fcast) +
+  ggtitle('Forecast for Next 5 Months') +
+  xlab('Time') + ylab('Forecasted Passengers')
+
+fcast
+```
+# 5. Model Accuracy
+```{r}
+accuracy(fit_arima)
+```
+
